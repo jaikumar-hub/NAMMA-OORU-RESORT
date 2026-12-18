@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+@theme {
+  --color-emerald-950: #09261C;
+  --color-emerald-900: #0F3D2E;
+  --color-emerald-800: #16533F;
+  --color-emerald-700: #1E6B52;
+  --color-emerald-100: #E7F2ED;
+  --color-gold-600: #A88318;
+  --color-gold-500: #C9A227;
+  --color-gold-400: #D4AF37;
+  --color-gold-100: #FBF6E6;
+  --color-ivory: #FAF9F5;
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-serif);
+  }
+}
+
+.luxury-shadow {
+  box-shadow: 0 20px 50px -12px rgba(15, 61, 46, 0.12);
+}
+
+.gold-gradient {
+  background: linear-gradient(135deg, #D4AF37 0%, #B8911D 100%);
+}
+
+.emerald-gradient {
+  background: linear-gradient(135deg, #0F3D2E 0%, #195944 100%);
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FAF9F5;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #C5D6CE;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #0F3D2E;
+}

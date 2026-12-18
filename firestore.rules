@@ -1,0 +1,135 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.admin == true ||
+        (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true
+        )
+      );
+    }
+
+    // Users collection: users can read/write only their own profile; cannot self-escalate role
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId)
+        && (!('role' in request.resource.data) || request.resource.data.role == 'user');
+      allow update: if (
+        isOwner(userId)
+        && (!('role' in request.resource.data) || request.resource.data.role == resource.data.role)
+        && (!('isBlocked' in request.resource.data) || request.resource.data.isBlocked == resource.data.isBlocked)
+      ) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Admins collection: read by self or admin; managed by admin/backend SDK
+    match /admins/{adminId} {
+      allow read: if isOwner(adminId) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Resorts collection: public read; admin write only
+    match /resorts/{resortId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Rooms collection: public read; admin write only (booking locks handled by Cloud Functions)
+    match /rooms/{roomId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Bookings collection: users read their own; admin reads/updates all
+    // Creation and payment confirmation are enforced via Cloud Functions (Admin SDK)
+    // to prevent double-booking and price/status tampering.
+    match /bookings/{bookingId} {
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow create: if false; // Must be created via createBookingOrder Cloud Function
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Payments collection: strictly server-written; never store card details
+    match /payments/{paymentId} {
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow write: if false; // Written exclusively by Cloud Functions after Razorpay signature verification
+    }
+
+    // Reviews collection: public read; authenticated eligible user can create/edit/delete own review
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isAuthenticated()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5;
+      allow update: if isAdmin() || (
+        isAuthenticated()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+      );
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+    }
+
+    // Wishlists collection: user owns their wishlist items
+    match /wishlists/{wishlistId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow update: if false;
+    }
+
+    // Coupons collection: readable by authenticated users; admin managed
+    match /coupons/{couponId} {
+      allow read: if isAuthenticated() || isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Special Offers collection: public read; admin managed
+    match /offers/{offerId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Notifications collection: users read and mark read for their own notifications
+    match /notifications/{notificationId} {
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow update: if isAdmin() || (
+        isAuthenticated()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
+      );
+      allow create, delete: if isAdmin();
+    }
+
+    // Contact inquiries & newsletter subscriptions
+    match /contacts/{contactId} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+
+    match /newsletter/{subscriberId} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Support chat messages
+    match /supportChats/{chatId} {
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+  }
+}

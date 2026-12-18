@@ -1,0 +1,13 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "../../Downloads/VYRO-SHOWROOM-HTML-CSS-JS/VYRO-SHOWROOM"
+		}
+	],
+	"settings": {
+		"liveServer.settings.multiRootWorkspaceName": "VYRO-SHOWROOM"
+	}
+}
